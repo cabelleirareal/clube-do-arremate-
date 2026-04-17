@@ -1,0 +1,164 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId (auth.uid)
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required, email format)
+    //   - displayName: string (optional)
+    //   - role: string (required, enum: FREE, PRO, ADVISORY, ADMIN)
+    //   - dossierViewsCount: number (required, >= 0)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: properties
+    // Document ID: propertyId
+    // Fields:
+    //   - title: string (required)
+    //   - type: string (optional)
+    //   - city: string (optional)
+    //   - state: string (optional)
+    //   - startingBid: number (required)
+    //   - marketValue: number (required)
+    //   - auctionEndDate: timestamp (required)
+    //   - imageUrl: string (optional, url format)
+    //   - strategicScore: number (optional, 0-100)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: dossiers
+    // Document ID: dossierId
+    // Fields:
+    //   - propertyId: string (required)
+    //   - content: string (required)
+    //   - analysis: string (optional)
+    //   - riskAssessment: string (optional)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: dossier_views
+    // Document ID: viewId
+    // Fields:
+    //   - userId: string (required)
+    //   - propertyId: string (required)
+    //   - consumedAsFree: bool (required)
+    //   - viewedAt: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN' ||
+        request.auth.token.email in ["cabelleirareal@gmail.com", "admin@clubedoarremate.com.br", "diretoria@clubedoarremate.com.br"]
+      );
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'dossierViewsCount', 'createdAt']) &&
+             data.uid == request.auth.uid &&
+             isValidEmail(data.email) &&
+             data.role in ['FREE', 'PRO', 'ADVISORY', 'ADMIN'] &&
+             data.dossierViewsCount is number &&
+             data.dossierViewsCount >= 0 &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidProperty(data) {
+      return data.keys().hasAll(['title', 'startingBid', 'marketValue', 'auctionEndDate', 'createdAt']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.startingBid is number && data.startingBid >= 0 &&
+             data.marketValue is number && data.marketValue >= 0 &&
+             data.auctionEndDate is timestamp &&
+             data.createdAt is timestamp &&
+             (!('imageUrl' in data) || isValidUrl(data.imageUrl)) &&
+             (!('strategicScore' in data) || (data.strategicScore is number && data.strategicScore >= 0 && data.strategicScore <= 100));
+    }
+
+    function isValidDossier(data) {
+      return data.keys().hasAll(['propertyId', 'content', 'createdAt']) &&
+             data.propertyId is string &&
+             data.content is string && data.content.size() > 0 &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidDossierView(data) {
+      return data.keys().hasAll(['userId', 'propertyId', 'consumedAsFree', 'viewedAt']) &&
+             data.userId == request.auth.uid &&
+             data.propertyId is string &&
+             data.consumedAsFree is bool &&
+             data.viewedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Users can only read their own profile (contains email)
+      allow read: if isOwner(userId) || isAdmin();
+      
+      // Users can create their own profile as FREE by default
+      allow create: if isOwner(userId) && 
+                      isValidUser(request.resource.data) && 
+                      (request.resource.data.role == 'FREE' || isAdmin());
+      
+      // Users can update their own profile but cannot change their role (unless admin)
+      allow update: if isOwner(userId) && 
+                      isValidUser(request.resource.data) && 
+                      (request.resource.data.role == resource.data.role || isAdmin());
+    }
+
+    match /properties/{propertyId} {
+      // Everyone can read properties
+      allow read: if true;
+      
+      // Only admins can write properties
+      allow write: if isAdmin() && isValidProperty(request.resource.data);
+    }
+
+    match /dossiers/{dossierId} {
+      // Authenticated users can read dossiers (app logic handles limits)
+      allow read: if isAuthenticated();
+      
+      // Only admins can write dossiers
+      allow write: if isAdmin() && isValidDossier(request.resource.data);
+    }
+
+    match /dossier_views/{viewId} {
+      // Users can read their own view logs
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      
+      // Users can create view logs for themselves
+      allow create: if isAuthenticated() && 
+                      request.resource.data.userId == request.auth.uid && 
+                      isValidDossierView(request.resource.data);
+      
+      // Views are immutable
+      allow update, delete: if false;
+    }
+  }
+}

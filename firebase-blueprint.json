@@ -1,0 +1,79 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile data and access control.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["FREE", "PRO", "ADVISORY", "ADMIN"] },
+        "dossierViewsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Property": {
+      "title": "Property",
+      "description": "Auction property details.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "type": { "type": "string" },
+        "city": { "type": "string" },
+        "state": { "type": "string" },
+        "startingBid": { "type": "number" },
+        "marketValue": { "type": "number" },
+        "auctionEndDate": { "type": "string", "format": "date-time" },
+        "imageUrl": { "type": "string", "format": "uri" },
+        "strategicScore": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "startingBid", "marketValue", "auctionEndDate"]
+    },
+    "Dossier": {
+      "title": "Dossier",
+      "description": "Detailed analysis for a property.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string" },
+        "content": { "type": "string" },
+        "analysis": { "type": "string" },
+        "riskAssessment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["propertyId", "content"]
+    },
+    "DossierView": {
+      "title": "DossierView",
+      "description": "Record of a user viewing a dossier.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "consumedAsFree": { "type": "boolean" },
+        "viewedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "propertyId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profiles."
+    },
+    "/properties/{propertyId}": {
+      "schema": "Property",
+      "description": "Auction properties."
+    },
+    "/dossiers/{dossierId}": {
+      "schema": "Dossier",
+      "description": "Property dossiers."
+    },
+    "/dossier_views/{viewId}": {
+      "schema": "DossierView",
+      "description": "Logs of dossier views."
+    }
+  }
+}

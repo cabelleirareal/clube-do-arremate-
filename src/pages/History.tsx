@@ -1,0 +1,1 @@
+export default function History() { return <div className="p-8"><h1 className="text-2xl font-serif font-bold">Histórico de Análises</h1><p className="text-gray-500 mt-2">Dossiês e análises consultadas anteriormente.</p></div>; }

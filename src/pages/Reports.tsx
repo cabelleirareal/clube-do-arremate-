@@ -1,0 +1,1 @@
+export default function Reports() { return <div className="p-8"><h1 className="text-2xl font-serif font-bold">Relatórios Consolidados</h1><p className="text-gray-500 mt-2">Visão geral do seu desempenho e mercado.</p></div>; }

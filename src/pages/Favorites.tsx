@@ -1,0 +1,1 @@
+export default function Favorites() { return <div className="p-8"><h1 className="text-2xl font-serif font-bold">Meus Favoritos</h1><p className="text-gray-500 mt-2">Imóveis salvos para acompanhamento.</p></div>; }

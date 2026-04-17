@@ -1,0 +1,1 @@
+export default function Profile() { return <div className="p-8"><h1 className="text-2xl font-serif font-bold">Meu Perfil</h1><p className="text-gray-500 mt-2">Gerencie seus dados e preferências de investimento.</p></div>; }
